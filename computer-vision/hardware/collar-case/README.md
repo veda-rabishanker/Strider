@@ -1,6 +1,6 @@
 # Strider collar case for Micro-USB
 
-This revision of the team's v2 case is sized for the AI-Thinker ESP32-CAM with its OV2640 camera stacked on an ESP32-CAM-MB Micro-USB adapter. The cable exits downward to a 5 V power bank in a pocket. These are prototype STLs. The actual adapter, plug, printer and demo shirt still need a fit check.
+This revision of the team's v2 case is sized for the AI-Thinker ESP32-CAM with its OV2640 camera stacked on an ESP32-CAM-MB Micro-USB adapter. The cable exits downward to a 5 V power bank in a pocket. These are prototype STLs. The actual adapter, plug, printer and intended garment still need a fit check.
 
 ## Print and fit
 
@@ -11,8 +11,8 @@ This revision of the team's v2 case is sized for the AI-Thinker ESP32-CAM with i
 
 ## Walk check
 
-1. Power the assembled camera from the demo power bank (5 V, at least 1 A per the firmware handoff). Run the laptop viewer as the camera's sole stream client. Compare the same view with and without the lid. Check all four corners for a dark rim and make sure the picture is upright. If the camera sits upside down with the port down, rotate the lid 180° to move the opening to the other end, and use the firmware's `/control?flip=1` if the picture also needs rotation.
-2. Clip it to the actual demo shirt. Walk a short indoor loop, turn your head and shoulders, and sit and stand. Check the recording for collar fabric in frame, side-to-side swing, and whether the walking path and the space ahead stay visible. Start with 5° and try 10° if the 5° view points too high.
+1. Power the assembled camera from a 5 V, at least 1 A power bank (per the firmware handoff). Run the laptop viewer as the camera's sole stream client. Compare the same view with and without the lid. Check all four corners for a dark rim and make sure the picture is upright. If the camera sits upside down with the port down, rotate the lid 180° to move the opening to the other end, and use the firmware's `/control?flip=1` if the picture also needs rotation.
+2. Clip it to the intended garment. Walk a short indoor loop, turn your head and shoulders, and sit and stand. Check the recording for collar fabric in frame, side-to-side swing, and whether the walking path and the space ahead stay visible. Start with 5° and try 10° if the 5° view points too high.
 3. Keep it streaming for several minutes, then compare frame rate and dropouts with the bare setup on the same hotspot. Gently move the slack cable while watching for resets. Recheck the clip and cable after the walk. These checks require the physical prototype.
 
 ## Regenerate

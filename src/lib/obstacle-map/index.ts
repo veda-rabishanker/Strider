@@ -1,5 +1,6 @@
 // The ObstacleMap the app should use: Supabase when it is configured, otherwise the
-// in-memory fake (seeded with example alerts near UT Austin).
+// empty in-memory implementation. This keeps local development functional without showing
+// fabricated community data.
 //
 // Configure with EXPO_PUBLIC_SUPABASE_URL and EXPO_PUBLIC_SUPABASE_ANON_KEY in .env.local
 // (see .env.example). Restart `npx expo start` after changing them.

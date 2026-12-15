@@ -75,7 +75,7 @@ function firstParam(value: string | string[] | undefined, fallback: string) {
 export default function RouteReadyScreen() {
   const params = useLocalSearchParams<{ mode?: string | string[]; destination?: string | string[]; lat?: string | string[]; lng?: string | string[] }>();
   const mode = firstParam(params.mode, 'general');
-  const destination = firstParam(params.destination, 'Home to Class');
+  const destination = firstParam(params.destination, 'Destination');
 
   // Walking routes scored by the community map's obstacles, best first (src/lib/routing).
   // A place picked from the search results comes with its position.

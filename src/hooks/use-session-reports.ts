@@ -20,7 +20,7 @@ const IDLE: SessionReportStatus = { text: null, ok: false, atMs: null };
 /**
  * Files what the camera warned about (things that stay put: a chair, a bin...) on the shared
  * community map during a walk, once per obstacle (`session-reports.ts`). `cue` / `cueAtMs`:
- * the newest spoken warning from any source (laptop, this phone, the demo script). The
+ * the newest spoken warning from either the laptop or this phone. The
  * result shows on the session screen; the walker isn't told aloud (VoiceOver announces it).
  */
 export function useSessionReports(enabled: boolean, cue: LiveCue | null, cueAtMs: number | null, fix: WalkFix | null): SessionReportStatus {

@@ -15,7 +15,8 @@
  *   detector box explains ("Obstacle ahead."): chairs, boxes, sign boards, walls.
  *
  * Thresholds are starting values from the 2026-12-02 indoor test; tune them on a recording of
- * the demo route. Pure logic (no React Native imports) so it runs under `node --test`.
+ * a representative walking route. Pure logic (no React Native imports) so it runs under
+ * `node --test`.
  */
 
 import type { DepthFinding } from './policy';

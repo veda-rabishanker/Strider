@@ -30,12 +30,6 @@ const METHODS: { id: Method; label: string; icon: IconName }[] = [
   { id: 'braille', label: 'Braille', icon: 'braille' },
 ];
 
-/** Saved routes keep their fixed start and end (src/lib/obstacle-map/placeholder-routes.ts). */
-const SAVED = [
-  { name: 'Home to Class', detail: '12 walks' },
-  { name: 'Home to Bus stop', detail: '8 walks' },
-];
-
 type Search =
   | { kind: 'idle' }
   | { kind: 'searching' }
@@ -104,10 +98,6 @@ export default function NavigateScreen() {
   const openPlace = (p: Place) => {
     router.push({ pathname: '/route-ready', params: { mode, destination: p.name, lat: String(p.location.lat), lng: String(p.location.lng) } } as never);
   };
-  const openSaved = (name: string) => {
-    router.push({ pathname: '/route-ready', params: { mode, destination: name } } as never);
-  };
-
   const showResults = term.length >= 2;
 
   return (
@@ -174,14 +164,12 @@ export default function NavigateScreen() {
 
         <Animated.View layout={LinearTransition.duration(220)} style={styles.listBlock}>
           <Text accessibilityRole="header" allowFontScaling style={styles.section}>
-            {showResults ? 'Places' : 'Saved routes'}
+            {showResults ? 'Places' : 'Find a destination'}
           </Text>
           {showResults ? (
             <Results search={here === 'none' ? { kind: 'no-location' } : search} onOpen={openPlace} />
           ) : (
-            SAVED.map((r, i) => (
-              <Row key={r.name} index={i} icon="pin" title={r.name} detail={r.detail} onPress={() => openSaved(r.name)} />
-            ))
+            <Note text="Search for a nearby place by keyboard, voice, or braille." />
           )}
         </Animated.View>
       </ScrollView>

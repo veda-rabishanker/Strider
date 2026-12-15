@@ -1,8 +1,7 @@
 import * as Haptics from 'expo-haptics';
 import { router, useLocalSearchParams } from 'expo-router';
-import * as Speech from 'expo-speech';
-import { useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, Alert, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { AccessibilityInfo, Alert, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import Animated, { FadeInUp, FadeOutUp } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -12,15 +11,14 @@ import { IndicatorCaption, SessionStage, type StageDot, type StageState } from '
 import { ActionButton } from '@/components/strider-ui';
 import { colors, screenGlow, spacing, type } from '@/constants/strider-theme';
 import { useCrossingAssist } from '@/hooks/use-crossing-assist';
-import { deliverLiveCue, useLiveCues } from '@/hooks/use-live-cues';
+import { useLiveCues } from '@/hooks/use-live-cues';
 import { useOnDeviceCues } from '@/hooks/use-on-device-cues';
 import { useRouteWarnings } from '@/hooks/use-route-warnings';
 import { useSessionReports } from '@/hooks/use-session-reports';
 import { useSightingBridge } from '@/hooks/use-sighting-bridge';
 import { useTurnGuide } from '@/hooks/use-turn-guide';
-import { deliver } from '@/hooks/use-veer';
 import { useWalkFix } from '@/hooks/use-walk-fix';
-import { sendWrist, useWristSession } from '@/hooks/use-wrist';
+import { useWristSession } from '@/hooks/use-wrist';
 import type { LiveCue } from '@/lib/live-cues';
 import { getLiveDetectorSource, type LiveDetectorSource } from '@/lib/live-detector-setting';
 import { getActiveRoute } from '@/lib/routing/active-route';
@@ -31,7 +29,6 @@ import {
   SHOW_MS,
   sideOf,
   sideX,
-  veerIndicator,
 } from '@/lib/session-indicators';
 
 type Phase = 'active' | 'paused' | 'completed';
@@ -48,38 +45,16 @@ const REPORT_SHOW_MS = 6000;
 const CROSSWALK_NOTE = 'Strider helps you line up with a crosswalk. It does not say when it is safe to cross.';
 
 /** The crossing banner above the stage: where the walker is in a crossing. */
-type CrossingBanner = 'ahead' | 'curb' | 'crossing' | 'done';
+type CrossingBanner = 'ahead' | 'curb' | 'crossing';
 const BANNER_TEXT: Record<CrossingBanner, string> = {
   ahead: 'Crossing ahead',
   curb: 'At the curb: walk when ready',
   crossing: 'Crossing: watching your direction',
-  done: 'Crossing complete',
 };
 /** "Crossing ahead" shows from this far before a crossing on the route (m), like the voice. */
 const BANNER_AHEAD_M = 25;
 /** "At the curb" only this close to one of the route's crossings. */
 const CURB_M = 15;
-
-/** Long-press the mascot (sighted presenter only; the stage is hidden from VoiceOver): plays a
- * scripted run with the same voice, buzzes, banner and indicators as the real thing. First a
- * crosswalk (ahead, at the curb, crossing, drifting left then right, done), then a chair in
- * the way, which goes on the community map like a real camera warning. */
-const DEMO_STEPS: {
-  atMs: number;
-  cue?: Omit<LiveCue, 'timestamp' | 'ageS'>;
-  drift?: 'left' | 'right';
-  banner?: CrossingBanner | null;
-  say?: string;
-}[] = [
-  { atMs: 0, banner: 'ahead', say: 'Crossing ahead.' },
-  { atMs: 3500, banner: 'curb', say: 'At the crossing.' },
-  { atMs: 7000, banner: 'crossing', say: 'Crossing.' },
-  { atMs: 10000, drift: 'left' },
-  { atMs: 14000, drift: 'right' },
-  { atMs: 18000, banner: 'done' },
-  { atMs: 21000, banner: null },
-  { atMs: 22000, cue: { speech: 'Chair ahead. Keep right.', reason: 'pass', side: 'center', className: 'chair', distance: 'near' } },
-];
 
 function firstParam(value: string | string[] | undefined, fallback: string) {
   const raw = Array.isArray(value) ? value[0] : value;
@@ -102,7 +77,7 @@ function speakClock(totalSeconds: number) {
 
 export default function SessionScreen() {
   const params = useLocalSearchParams<{ mode?: string | string[]; destination?: string | string[] }>();
-  const destination = firstParam(params.destination, 'Home to Class');
+  const destination = firstParam(params.destination, 'Walk');
   const modeKey = firstParam(params.mode, 'general');
   const modeTitle = MODE_TITLES[modeKey] ?? MODE_TITLES.general;
   const { fontScale } = useWindowDimensions();
@@ -140,22 +115,14 @@ export default function SessionScreen() {
   const wrist = useWristSession(walking);
 
   // Indicators: the newest cue from either source, shown for a few seconds.
-  const [demo, setDemo] = useState<{
-    cue: LiveCue | null;
-    cueAtMs: number | null;
-    drift: 'left' | 'right' | null;
-    driftAtMs: number | null;
-    banner: CrossingBanner | null;
-  }>({ cue: null, cueAtMs: null, drift: null, driftAtMs: null, banner: null });
   const cueSources: { cue: LiveCue | null; atMs: number | null }[] = [
     { cue: live.last, atMs: live.lastAtMs },
     { cue: onPhone.last, atMs: onPhone.spoken[0]?.atMs ?? null },
-    { cue: demo.cue, atMs: demo.cueAtMs },
   ];
   const newestCue = cueSources.reduce((a, b) => ((b.atMs ?? -1) > (a.atMs ?? -1) ? b : a));
   // Re-render when an indicator should disappear.
   const [nowMs, setNowMs] = useState(() => Date.now());
-  const latestMs = Math.max(newestCue.atMs ?? 0, demo.driftAtMs ?? 0);
+  const latestMs = newestCue.atMs ?? 0;
   useEffect(() => {
     if (!latestMs) return undefined;
     const timer = setTimeout(() => setNowMs(Date.now()), Math.max(0, latestMs + SHOW_MS - Date.now()) + 50);
@@ -164,8 +131,8 @@ export default function SessionScreen() {
   const now = Math.max(nowMs, latestMs);
   const obstacle = walking ? obstacleIndicator(newestCue.cue, newestCue.atMs, now) : null;
   // Dots: everything the detector (this phone's, or the laptop's) is tracking, for as long as
-  // it is in view, following it left and right. With nothing tracked (or the demo script),
-  // the last spoken warning for a few seconds.
+  // it is in view, following it left and right. With nothing tracked, show the last spoken
+  // warning for a few seconds.
   const scene = !walking ? [] : onPhone.ready ? onPhone.scene : live.scene;
   const stageDots: StageDot[] =
     scene.length > 0
@@ -182,7 +149,7 @@ export default function SessionScreen() {
     ? null
     : atCrosswalk && crossing.veering
       ? { side: crossing.veering, label: `Drifting ${crossing.veering}` }
-      : veerIndicator(demo.drift, demo.driftAtMs, now);
+      : null;
 
   // Camera warnings about things that stay put (a chair...) go on the shared map.
   const report = useSessionReports(walking, newestCue.cue, newestCue.atMs, walkFix.fix);
@@ -198,8 +165,8 @@ export default function SessionScreen() {
     return () => clearTimeout(timer);
   }, [report.atMs]);
 
-  // Crossing banner: the demo script's, else the real crossing help's, and only at one of
-  // the route's crosswalks (any stop on the pavement is not a curb).
+  // Crossing banner is only shown at a real route crosswalk (any stop on the pavement is
+  // not assumed to be a curb).
   const realBanner: CrossingBanner | null = !atCrosswalk
     ? null
     : crossing.state === 'crossing'
@@ -209,34 +176,7 @@ export default function SessionScreen() {
         : crossing.nearestCrossingM !== null && crossing.nearestCrossingM <= BANNER_AHEAD_M
           ? 'ahead'
           : null;
-  const banner = walking ? (demo.banner ?? realBanner) : null;
-
-  const demoTimers = useRef<ReturnType<typeof setTimeout>[]>([]);
-  useEffect(() => () => demoTimers.current.forEach(clearTimeout), []);
-  const runDemo = () => {
-    demoTimers.current.forEach(clearTimeout);
-    demoTimers.current = DEMO_STEPS.map((step) =>
-      setTimeout(() => {
-        const at = Date.now();
-        if (step.cue) {
-          const cue: LiveCue = { ...step.cue, timestamp: at / 1000, ageS: 0 };
-          deliverLiveCue(cue);
-          setDemo((d) => ({ ...d, cue, cueAtMs: at }));
-        }
-        if (step.drift) {
-          void deliver({ t: at / 1000, side: step.drift, offByDeg: 15, speech: `Veering ${step.drift}.` });
-          setDemo((d) => ({ ...d, drift: step.drift ?? null, driftAtMs: at }));
-        }
-        if (step.banner !== undefined) {
-          const next = step.banner;
-          setDemo((d) => ({ ...d, banner: next }));
-          if (next === 'crossing') sendWrist('crossing');
-        }
-        if (step.say) Speech.speak(step.say, { rate: 1.05 });
-        setNowMs(at);
-      }, step.atMs),
-    );
-  };
+  const banner = walking ? realBanner : null;
 
   // Camera state as the design shows it: from the laptop's answers (or the phone's own detector).
   const cameraLost = walking && laptopOn && (live.link === 'no-camera' || live.link === 'no-laptop');
@@ -322,17 +262,15 @@ export default function SessionScreen() {
         </View>
 
         {banner ? (
-          <View accessible accessibilityLabel={BANNER_TEXT[banner]} style={[styles.banner, banner === 'done' && styles.bannerDone]}>
-            <View style={[styles.bannerDot, banner === 'done' && styles.bannerDotDone]} />
+          <View accessible accessibilityLabel={BANNER_TEXT[banner]} style={styles.banner}>
+            <View style={styles.bannerDot} />
             <Text allowFontScaling style={styles.bannerText}>
               {BANNER_TEXT[banner]}
             </Text>
           </View>
         ) : null}
 
-        <Pressable accessible={false} delayLongPress={800} onLongPress={walking ? runDemo : undefined}>
-          <SessionStage compact={largeText} dots={stageDots} state={stageState} veer={veer} />
-        </Pressable>
+        <SessionStage compact={largeText} dots={stageDots} state={stageState} veer={veer} />
         <IndicatorCaption obstacle={caption} veer={veer} />
       </ScrollView>
 
@@ -441,9 +379,7 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     borderColor: colors.pause,
   },
-  bannerDone: { backgroundColor: colors.card, borderColor: colors.primary },
   bannerDot: { width: 12, height: 12, borderRadius: 6, backgroundColor: colors.pause },
-  bannerDotDone: { backgroundColor: colors.primary },
   bannerText: { color: colors.text, fontSize: type.body, fontWeight: '800', flexShrink: 1 },
   toast: {
     position: 'absolute',

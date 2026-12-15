@@ -101,7 +101,7 @@ export default function ReportObstacleScreen() {
         <Heading>Report an obstacle</Heading>
         <Body>
           Developer tool. Files a manual report at your current location
-          {usingFakeObstacleMap ? ' (fake map: only this phone sees it).' : '.'}
+          {usingFakeObstacleMap ? ' (local map: only this phone sees it).' : '.'}
         </Body>
       </View>
 

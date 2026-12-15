@@ -62,7 +62,10 @@
           "microphonePermission": "Strider listens when you speak a destination.",
           "speechRecognitionPermission": "Strider turns the destination you speak into text."
         }
-      ]
+      ],
+      "expo-image",
+      "expo-status-bar",
+      "expo-web-browser"
     ],
     "experiments": {
       "typedRoutes": true,

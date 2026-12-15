@@ -3,11 +3,11 @@
  * - dots on the ring for what the phone's camera is tracking right now: red for people,
  *   amber for obstacles, placed by where each is across the picture and moving with it,
  *   for as long as it stays in view (`sceneDots`, `SceneHold`). Without a live scene (the
- *   laptop's camera, the demo script), the last spoken warning, for `SHOW_MS`;
+ *   laptop's camera), the last spoken warning, for `SHOW_MS`;
  * - the veer arrow: which way the walker is drifting, from the cue until back near the line.
  *
  * Spoken and buzzed warnings are unchanged by this; these are for sighted helpers and
- * demos: the walker gets the same cues by voice and vibration.
+ * sighted companions: the walker gets the same cues by voice and vibration.
  *
  * Pure logic (no React Native imports) so it runs under `node --test`.
  */

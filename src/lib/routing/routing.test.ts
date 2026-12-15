@@ -2,11 +2,10 @@
 //   node --experimental-strip-types --import ./src/lib/obstacle-map/test-resolve.mjs --test src/lib/routing/routing.test.ts
 /// <reference types="node" />
 import assert from 'node:assert/strict';
-import { describe, test } from 'node:test';
+import { before, describe, test } from 'node:test';
 
 import { FakeObstacleMap } from '../obstacle-map/fake';
-import { HOME_TO_CLASS } from '../obstacle-map/placeholder-routes';
-import { distanceM, routeLengthM } from '../obstacle-map/rules';
+import { distanceM, pointAlongRoute, routeLengthM } from '../obstacle-map/rules';
 import type { LatLng } from '../obstacle-map/types';
 import {
   ARM_RADIUS_M,
@@ -26,8 +25,13 @@ import { parseOverpass, parseValhalla, parseValhallaEdges, valhallaAttributesReq
 import type { CrossingNode, PlannedRoute, RawRoute, RouteEdge, RoutingDeps } from './types';
 
 const T0 = Date.parse('2026-12-01T15:00:00Z');
-const START = HOME_TO_CLASS.points[0];
-const END = HOME_TO_CLASS.points[HOME_TO_CLASS.points.length - 1];
+const ROUTE: LatLng[] = [
+  { lat: 30.283, lng: -97.7395 },
+  { lat: 30.288, lng: -97.7395 },
+  { lat: 30.288, lng: -97.744 },
+];
+const START = ROUTE[0];
+const END = ROUTE[ROUTE.length - 1];
 
 /** Shift a route sideways (east) by `metres`, keeping its ends. */
 function detour(points: LatLng[], metres: number): LatLng[] {
@@ -36,8 +40,7 @@ function detour(points: LatLng[], metres: number): LatLng[] {
 }
 
 /** The other way round the block: a short jog south, west along the start street, then
- * north. Far from the seeded obstacles (on the north leg and the west leg of Home to Class)
- * and ~70 m longer. */
+ * north, about 70 m longer than the primary route. */
 const OTHER_WAY: LatLng[] = [
   START,
   { lat: START.lat - 0.0003, lng: START.lng },
@@ -102,7 +105,7 @@ describe('crossings', () => {
 
 describe('route comparison', () => {
   test('a near-copy is the same route; a parallel street 60 m away is not', () => {
-    const r = HOME_TO_CLASS.points;
+    const r = ROUTE;
     assert.ok(sameRoute(r, detour(r, 5)));
     assert.ok(!sameRoute(r, detour(r, 60)));
     assert.equal(distinctRoutes([raw(r), raw(detour(r, 5)), raw(detour(r, 60))]).length, 2);
@@ -182,7 +185,22 @@ describe('services', () => {
 });
 
 describe('planner', () => {
-  const map = new FakeObstacleMap({ now: () => T0 }); // seeded: 3 obstacles along Home to Class
+  const map = new FakeObstacleMap({ now: () => T0 });
+
+  before(async () => {
+    for (const [i, alongM] of [160, 480, 800].entries()) {
+      await map.reportSighting({
+        kind: 'barrier',
+        label: `Test barrier ${i + 1}`,
+        location: pointAlongRoute(ROUTE, alongM),
+        accuracyM: 5,
+        confidence: 0.9,
+        seenAt: new Date(T0).toISOString(),
+        deviceId: `planner-test-${i + 1}`,
+        source: 'manual',
+      });
+    }
+  });
 
   function deps(
     routes: RawRoute[][],
@@ -213,7 +231,7 @@ describe('planner', () => {
   }
 
   test('a longer route with no obstacles beats a shorter one past three', async () => {
-    const d = deps([[raw(HOME_TO_CLASS.points), raw(OTHER_WAY)]]);
+    const d = deps([[raw(ROUTE), raw(OTHER_WAY)]]);
     const plan = await planRoutes(START, END, d);
     assert.equal(plan.routes.length, 2);
     const [best, other] = plan.routes;
@@ -226,7 +244,7 @@ describe('planner', () => {
 
   test('when every route has obstacles, it asks the router to go around them', async () => {
     const around = raw(OTHER_WAY);
-    const d = deps([[raw(HOME_TO_CLASS.points)], [around]]);
+    const d = deps([[raw(ROUTE)], [around]]);
     const plan = await planRoutes(START, END, d);
     assert.equal(d.calls.length, 2);
     assert.equal(d.calls[1].avoid.length, 3); // one square per obstacle on the best route
@@ -237,17 +255,17 @@ describe('planner', () => {
   test('crossings come from the route edges; traffic lights are added when available', async () => {
     const edges: RouteEdge[] = [{ use: 'pedestrian_crossing', begin: 0, end: 1 }];
     const lights: CrossingNode[] = [{ id: 9, location: START, kind: 'traffic-signals' }];
-    const plan = await planRoutes(START, END, deps([[raw(HOME_TO_CLASS.points)], []], edges, lights));
+    const plan = await planRoutes(START, END, deps([[raw(ROUTE)], []], edges, lights));
     assert.equal(plan.routes[0].crossings.length, 1);
     assert.equal(plan.routes[0].crossings[0].kind, 'traffic-signals');
   });
 
   test('busy OpenStreetMap servers: crossings stay, kind unknown; router failure: routes stay', async () => {
     const edges: RouteEdge[] = [{ use: 'pedestrian_crossing', begin: 0, end: 1 }];
-    const busy = await planRoutes(START, END, deps([[raw(HOME_TO_CLASS.points)], []], edges, new Error('Overpass busy')));
+    const busy = await planRoutes(START, END, deps([[raw(ROUTE)], []], edges, new Error('Overpass busy')));
     assert.equal(busy.routes[0].crossings[0].kind, 'unknown');
     assert.equal(busy.crossingsError, undefined);
-    const failed = await planRoutes(START, END, deps([[raw(HOME_TO_CLASS.points)], []], new Error('router down')));
+    const failed = await planRoutes(START, END, deps([[raw(ROUTE)], []], new Error('router down')));
     assert.equal(failed.routes.length, 1);
     assert.equal(failed.routes[0].crossings.length, 0);
     assert.equal(failed.crossingsError, 'router down');

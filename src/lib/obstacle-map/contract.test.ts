@@ -10,7 +10,7 @@ import { runObstacleMapContract } from './contract';
 import { FakeObstacleMap } from './fake';
 import { createSupabaseObstacleMap } from './supabase';
 
-runObstacleMapContract('fake', () => new FakeObstacleMap({ seed: false }));
+runObstacleMapContract('fake', () => new FakeObstacleMap());
 
 const url = process.env.EXPO_PUBLIC_SUPABASE_URL;
 const key = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY;

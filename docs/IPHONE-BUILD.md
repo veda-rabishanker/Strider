@@ -113,12 +113,12 @@ What it shows:
 - **Switches:** Speak (off still logs warnings), Depth, Overlay. **Test alert** speaks and buzzes a sample urgent warning.
 - **Spoken warnings:** the last 8, with times; urgent ones in red.
 
-**The demo check, with a helper:**
+**Device validation, with a helper:**
 1. Wear the collar camera, open Detection test, Speak on.
 2. Have the helper start about 8 m away and walk straight at you at a normal pace. Expected: their box turns red with "approaching" and you hear "Person approaching." plus a strong buzz while they are still about 2-3 m away.
 3. Have them walk past you sideways instead. Expected: no "approaching" (maybe "Person left. Keep right." if they are in your path).
 4. Stand facing a chair, bin or box in the middle of your path with nothing else around. Expected: "Chair ahead. Keep right." for named things, "Obstacle ahead." from depth for anything else, once (it is not repeated while you stand still).
-5. Walk the demo route once with Speak on, and write down every wrong or missing warning with its time from the log.
+5. Walk a representative route once with Speak on, and write down every wrong or missing warning with its time from the log.
 
 To try it during a real session:
 

@@ -1,6 +1,5 @@
 import { router } from 'expo-router';
-import { useState } from 'react';
-import { AccessibilityInfo, Pressable, StyleSheet, Text, View } from 'react-native';
+import { AccessibilityInfo, StyleSheet, Text, View } from 'react-native';
 
 import { Icon, type IconName } from '@/components/icon';
 import { ActionButton, Body, BottomTabs, Heading, Screen } from '@/components/strider-ui';
@@ -14,10 +13,7 @@ import {
 } from '@/lib/obstacle-map/format';
 import { getCurrentLocation, type LoadState, obstacleMap, useFocusedLoad } from '@/lib/obstacle-map/hooks';
 import { distanceM } from '@/lib/obstacle-map/rules';
-import { SAVED_ROUTES } from '@/lib/obstacle-map/placeholder-routes';
 import type { MappedObstacle } from '@/lib/obstacle-map/types';
-
-type AlertList = 'nearby' | 'routes';
 
 type Alert = {
   id: string;
@@ -29,8 +25,6 @@ type Alert = {
 
 /** "Near me" covers about half a mile. */
 const NEAR_RADIUS_M = 800;
-/** How far off a saved route an obstacle can be and still count as on it. */
-const ROUTE_CORRIDOR_M = 20;
 
 /** Design icons per obstacle kind. */
 const KIND_ICON: Record<MappedObstacle['kind'], IconName> = {
@@ -42,8 +36,6 @@ const KIND_ICON: Record<MappedObstacle['kind'], IconName> = {
   surface: 'curb',
   other: 'alert',
 };
-
-const listNames: Record<AlertList, string> = { nearby: 'Near me', routes: 'My routes' };
 
 function toAlert(o: MappedObstacle, nowMs: number, extraShort: string[], extraSpoken: string[]): Alert {
   return {
@@ -75,40 +67,12 @@ async function loadNearby(): Promise<LoadState<Alert[]>> {
   };
 }
 
-async function loadRoutes(): Promise<LoadState<Alert[]>> {
-  const perRoute = await Promise.all(
-    SAVED_ROUTES.map(async (route) => ({
-      route,
-      hits: await obstacleMap.obstaclesAlongRoute(route.points, ROUTE_CORRIDOR_M),
-    })),
-  );
-  // An obstacle on two routes is listed once, with both route names.
-  const byId = new Map<string, { obstacle: MappedObstacle; routes: string[] }>();
-  for (const { route, hits } of perRoute) {
-    for (const { obstacle } of hits) {
-      const entry = byId.get(obstacle.id) ?? { obstacle, routes: [] };
-      entry.routes.push(route.name);
-      byId.set(obstacle.id, entry);
-    }
-  }
-  const nowMs = Date.now();
-  return {
-    kind: 'ready',
-    data: [...byId.values()].map(({ obstacle, routes }) => {
-      const names = routes.join(' and ');
-      return toAlert(obstacle, nowMs, [names], [names]);
-    }),
-  };
-}
-
 function plural(n: number, word: string) {
   return `${n} ${word}${n === 1 ? '' : 's'}`;
 }
 
-function summaryFor(list: AlertList, state: LoadState<Alert[]>) {
-  const where = list === 'nearby' ? 'near you' : 'on your routes';
-  const caption =
-    list === 'nearby' ? 'Found by Strider cameras near your location' : 'On routes you have walked';
+function summaryFor(state: LoadState<Alert[]>) {
+  const caption = 'Found by Strider cameras near your location';
   switch (state.kind) {
     case 'loading':
       return { heading: 'Checking for alerts', caption, announcement: 'Still checking for alerts.' };
@@ -126,36 +90,24 @@ function summaryFor(list: AlertList, state: LoadState<Alert[]>) {
       };
     case 'ready': {
       const n = state.data.length;
-      const heading = n === 0 ? `No alerts ${where}` : `${plural(n, 'alert')} ${where}`;
+      const heading = n === 0 ? 'No alerts near you' : `${plural(n, 'alert')} near you`;
       const announcement =
-        n === 0 ? `No alerts ${where}.` : `${plural(n, 'alert')}. ${state.data.map((a) => a.accessibilityLabel).join(' ')}`;
+        n === 0 ? 'No alerts near you.' : `${plural(n, 'alert')}. ${state.data.map((a) => a.accessibilityLabel).join(' ')}`;
       return { heading, caption, announcement };
     }
   }
 }
 
 export default function CommunityScreen() {
-  const [list, setList] = useState<AlertList>('nearby');
-  const { state } = useFocusedLoad(() => (list === 'nearby' ? loadNearby() : loadRoutes()), [list]);
-  const current = summaryFor(list, state);
+  const { state } = useFocusedLoad(loadNearby, []);
+  const current = summaryFor(state);
   const alerts = state.kind === 'ready' ? state.data : [];
-
-  const selectList = (next: AlertList) => {
-    if (next === list) return;
-    setList(next);
-    AccessibilityInfo.announceForAccessibility(listNames[next]);
-  };
 
   return (
     <Screen bottomInset={20}>
       <View style={styles.titleBlock}>
         <Heading style={styles.heading}>Route Alerts</Heading>
         <Body>Alerts from Strider cameras</Body>
-      </View>
-
-      <View accessibilityRole="tablist" accessibilityLabel="Alert list" style={styles.segmented}>
-        <ListTab label="Near me" selected={list === 'nearby'} onPress={() => selectList('nearby')} />
-        <ListTab label="My routes" selected={list === 'routes'} onPress={() => selectList('routes')} />
       </View>
 
       <View style={styles.summaryCard}>
@@ -172,7 +124,7 @@ export default function CommunityScreen() {
 
       {alerts.map((alert) => (
         <View
-          key={`${list}-${alert.id}`}
+          key={alert.id}
           accessible
           accessibilityLabel={alert.accessibilityLabel}
           style={styles.alertRow}>
@@ -211,54 +163,9 @@ export default function CommunityScreen() {
   );
 }
 
-function ListTab({ label, selected, onPress }: { label: string; selected: boolean; onPress: () => void }) {
-  return (
-    <Pressable
-      accessibilityRole="tab"
-      accessibilityLabel={label}
-      accessibilityState={{ selected }}
-      onPress={onPress}
-      style={({ pressed }) => [styles.segment, selected && styles.segmentSelected, pressed && styles.pressed]}>
-      {selected ? (
-        <Text accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={styles.check}>
-          ✓
-        </Text>
-      ) : null}
-      <Text allowFontScaling style={[styles.segmentLabel, selected && styles.segmentLabelSelected]}>
-        {label}
-      </Text>
-    </Pressable>
-  );
-}
-
 const styles = StyleSheet.create({
   titleBlock: { gap: 4, marginTop: spacing.sm },
   heading: { fontSize: type.display, lineHeight: 42, fontWeight: '800' },
-  segmented: {
-    minHeight: 72,
-    flexDirection: 'row',
-    alignItems: 'center',
-    padding: 6,
-    borderWidth: 2,
-    borderColor: colors.primary,
-    borderRadius: radii.pill,
-    backgroundColor: colors.base,
-  },
-  segment: {
-    flex: 1,
-    minHeight: 56,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    paddingHorizontal: spacing.sm,
-    borderRadius: radii.pill,
-  },
-  segmentSelected: { backgroundColor: colors.primary },
-  check: { color: colors.base, fontSize: 20, lineHeight: 24, fontWeight: '800' },
-  segmentLabel: { color: colors.text, fontSize: type.body, lineHeight: 24, fontWeight: '600' },
-  segmentLabelSelected: { color: colors.base, fontWeight: '800' },
-  pressed: { opacity: 0.78 },
   summaryCard: {
     gap: spacing.sm,
     padding: 18,
